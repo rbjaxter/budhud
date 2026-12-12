@@ -1711,87 +1711,77 @@
 				{
 					"0"
 					{
-						"item"		"Halloween 2026 Key"
+						"item"		"Winter 2026 Cosmetic Key"
 						"show_market"	"0"
 					}
 					"1"
 					{
-						"item"		"Halloween 2026 Case"
+						"item"		"Winter 2026 Cosmetic Case"
 						"show_market"	"1"
 					}
 					"2"
 					{
-						"item"		"Taunt: Hippocratic Hypocrite"
+						"item"		"Taunt: Tex Support"
 						"show_market"	"0"
 					}
 					"3"
 					{
-						"item"		"Taunt: One-Eyed Punt"
+						"item"		"Taunt: Get Well Soon"
 						"show_market"	"0"
 					}
 					"4"
 					{
-						"item"		"Taunt: Showrunner's Spirit"
+						"item"		"Taunt: No Sweat!"
 						"show_market"	"0"
 					}
 					"5"
 					{
-						"item"		"Taunt: Barrel Roll"
+						"item"		"Map Token Permafrost"
 						"show_market"	"0"
 					}
 					"6"
 					{
-						"item"		"Taunt: Sear You Later"
+						"item"		"Map Token Sawtooth"
 						"show_market"	"0"
 					}
 					"7"
 					{
-						"item"		"Map Token HolyHell"
+						"item"		"Map Token Outpost"
 						"show_market"	"0"
 					}
 					"8"
 					{
-						"item"		"Map Token Scarypass"
+						"item"		"Map Token Fjord"
 						"show_market"	"0"
 					}
 					"9"
 					{
-						"item"		"Map Token Trainsawlaser"
+						"item"		"Map Token Snowbank"
 						"show_market"	"0"
 					}
 					"10"
 					{
-						"item"		"Map Token Medi-Evil"
+						"item"		"Strange Filter: Permafrost (Community)"
 						"show_market"	"0"
 					}
 					"11"
 					{
-						"item"		"Map Token Scaredy-Cat"
+						"item"		"Strange Filter: Sawtooth (Community)"
 						"show_market"	"0"
 					}
 					"12"
 					{
-						"item"		"Strange Filter: HolyHell (Community)"
+						"item"		"Strange Filter: Outpost (Community)"
 						"show_market"	"0"
 					}
 					"13"
 					{
-						"item"		"Strange Filter: Scarypass (Community)"
+						"item"		"Strange Filter: Fjord (Community)"
 						"show_market"	"0"
 					}
 					"14"
 					{
-						"item"		"Strange Filter: Trainsawlaser (Community)"
-						"show_market"	"0"
-					}
-					"15"
-					{
-						"item"		"Strange Filter: Medi-Evil (Community)"
-						"show_market"	"0"
-					}
-					"16"
-					{
-						"item"		"Strange Filter: Scaredy-Cat (Community)"
+						"item"		"Strange Filter: Snowbank (Community)"
 						"show_market"	"0"
 					}
 				}
