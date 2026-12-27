@@ -1,1 +1,6 @@
 sound/sound.cache
+\#dev/updater_*
+\#dev/snapshots/
+\#dev/resource_backup/
+\#dev/scripts_backup/
+budhud-compiler.exe
