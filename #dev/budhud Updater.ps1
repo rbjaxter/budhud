@@ -163,12 +163,14 @@ function Assert-Ready {
 }
 
 # ---------------------------------------------------------------- Installation check
-function Show-Problem($Title, $Meaning, [string[]]$Fix) {
+function Show-Problem($Title, [string[]]$Explain, [string[]]$Fix) {
     Write-Host ''
     Write-Host "  [FAIL] $Title" -ForegroundColor Red
-    Say "       What this means: $Meaning" Gray
+    foreach ($line in $Explain) { Say "       $line" Gray }
+    Write-Host ''
     Say '       How to fix it:' Yellow
     for ($i = 0; $i -lt $Fix.Count; $i++) { Say "         $($i + 1). $($Fix[$i])" White }
+    Write-Host ''
 }
 
 # Every TF2 install that Steam knows about
@@ -204,29 +206,62 @@ function Resolve-RealPath($Path) {
     return "$(& readlink -f -- $Path)"  # Steam uses symlinks on Linux
 }
 
-# Other things in tf/custom that replace the same HUD files
+# Other things in tf/custom that could replace the same files as budhud
 function Find-OtherHuds($CustomDir) {
     foreach ($item in Get-ChildItem -LiteralPath $CustomDir -Force) {
         if ($item.FullName -eq $Root) { continue }
         if ($item.PSIsContainer) {
-            foreach ($sign in 'info.vdf', 'resource/ui', 'scripts/hudlayout.res') {
-                if (Test-Exists (Join-Path $item.FullName $sign)) { $item.Name; break }
-            }
+            $has = @('info.vdf', 'resource', 'scripts' | Where-Object { Test-Exists (Join-Path $item.FullName $_) })
+            if ($has) { @{ Item = $item; Label = "Folder '$($item.Name)'  (contains: $($has -join ', '))" } }
         }
         elseif ($item.Extension -eq '.vpk') {
             try {
                 $files = (Get-VpkIndex $item.FullName).Files.Keys
-                if ($files | Where-Object { $_ -eq 'info.vdf' -or $_ -like 'resource/ui/*' -or $_ -eq 'scripts/hudlayout.res' }) { $item.Name }
+                if ($files | Where-Object { $_ -eq 'info.vdf' -or $_ -like 'resource/*' -or $_ -like 'scripts/*' }) {
+                    @{ Item = $item; Label = "File '$($item.Name)'  (a packed mod with HUD-related files)" }
+                }
             }
             catch { }                   # unreadable or split-part VPK: not something we can judge
         }
     }
 }
 
+# Moves (never deletes) clashing items into tf/custom_disabled, which TF2 does not load
+function Move-ToDisabled($Others) {
+    Write-Host ''
+    Say 'I can move these out of the way for you. Nothing gets deleted.' Cyan
+    if (Test-TF2Running) { Warn 'Close TF2 first, then run this check again.'; return }
+    $disabled = Join-Path $TfDir 'custom_disabled'
+    foreach ($other in $Others) {
+        $item = $other.Item
+        if (-not (Confirm-Action "Move $($other.Label) to custom_disabled?")) { continue }
+        try {
+            New-Folder $disabled
+            $files = @($item)
+            if ($item.Name -match '^(.*)_dir\.vpk$') {      # packed mods split into parts move together
+                $part = '^' + [regex]::Escape($Matches[1]) + '_\d{3}\.vpk$'
+                $files += @(Get-ChildItem -LiteralPath $item.DirectoryName -File | Where-Object { $_.Name -match $part })
+            }
+            # Never overwrite something that was disabled earlier
+            $target = $disabled
+            if ($files | Where-Object { Test-Exists (Join-Path $disabled $_.Name) }) {
+                $target = Join-Path $disabled (Get-Date -Format 'yyyyMMdd-HHmmss')
+                New-Folder $target
+            }
+            foreach ($file in $files) { Move-Item -LiteralPath $file.FullName -Destination (Join-Path $target $file.Name) }
+            Ok "Moved to $target"
+            Say '       To bring it back, drag it into the custom folder again.'
+        }
+        catch { Bad "Could not move $($item.Name): $($_.Exception.Message)" }
+    }
+}
+
 function Invoke-Check {
-    Title 'Check installation (this changes nothing)'
+    Title 'Check installation (nothing changes unless you say yes)'
     Say "Your HUD folder: $Root" Cyan
     $script:problems = 0
+    $others = @()
+    $needsRepair = $false
     $customDir = Split-Path $Root -Parent
     $inPlace = (Split-Path $customDir -Leaf) -eq 'custom' -and (Test-Exists (Join-Path $TfDir 'gameinfo.txt'))
 
@@ -238,10 +273,29 @@ function Invoke-Check {
                  "In Steam, right-click Team Fortress 2 > Manage > Browse local files.",
                  'Open the tf folder, then custom (create "custom" if it is not there).',
                  "Move your budhud folder there, so you get  tf/custom/$(Split-Path $Root -Leaf)/info.vdf")
-        if ((Split-Path (Split-Path $customDir -Parent) -Leaf) -eq 'custom') {
-            $fix = @('Close TF2.', "Move the folder '$Root' up one level, directly into 'custom'.", 'Delete the empty outer folder.')
+        # Is it inside 'custom', just buried in one or more extra folders?
+        $extra = @()
+        $walk = $customDir
+        while ($walk -and (Split-Path $walk -Leaf) -ne 'custom') {
+            $extra = @(Split-Path $walk -Leaf) + $extra
+            $walk = Split-Path $walk -Parent
         }
-        Show-Problem 'HUD is in the wrong place' 'TF2 will not see it, so you get the default HUD.' $fix
+        if ($walk -and $extra) {
+            $hud = Split-Path $Root -Leaf
+            Show-Problem 'Your HUD is buried inside an extra folder' @(
+                "TF2 only looks ONE folder deep inside 'custom'. It opens '$($extra[0])',",
+                'does not find the HUD files directly in it, and never looks further in.',
+                '',
+                "What you have:   custom / $($extra -join ' / ') / $hud / info.vdf",
+                "What TF2 needs:  custom / $hud / info.vdf") @(
+                'Close TF2.',
+                "Open your '$($extra[-1])' folder (this check can open it for you below).",
+                "Drag '$hud' from there into your 'custom' folder.",
+                "If '$($extra[0])' is now empty, delete it.")
+        }
+        else {
+            Show-Problem 'HUD is in the wrong place' 'TF2 only loads HUDs from tf/custom, so you get the default HUD.' $fix
+        }
     }
 
     # 2. A second copy nested inside this one
@@ -258,6 +312,7 @@ function Invoke-Check {
                  Where-Object { -not (Test-Exists (Join-Path $Root $_)) })
     if ($missing) {
         $script:problems++
+        $needsRepair = $true
         Show-Problem "Missing: $($missing -join ', ')" 'The HUD will look broken or partly default, or the game may crash.' @(
             'Go back to the main menu and choose 2 (Update or repair budhud).',
             'Make sure you copied the WHOLE budhud folder, not only _budhud.')
@@ -270,6 +325,7 @@ function Invoke-Check {
         if ((Get-Content -LiteralPath $info -Raw) -match '"ui_version"\s+"3"') { Ok 'info.vdf has the expected HUD version' }
         else {
             $script:problems++
+            $needsRepair = $true
             Show-Problem 'info.vdf has an unexpected ui_version' 'TF2 may ignore the HUD (for example, only the menu background changes).' @(
                 'Choose 2 (Update or repair budhud) from the main menu.')
         }
@@ -280,9 +336,13 @@ function Invoke-Check {
         $others = @(Find-OtherHuds $customDir)
         if ($others) {
             $script:problems++
-            Show-Problem "Other HUD files found: $($others -join ', ')" 'Two HUDs fight over the same files and you get a jumbled mix.' @(
+            $explain = @("Found in:  $customDir", '') + @($others | ForEach-Object { "  - $($_.Label)" }) + @(
+                '',
+                'These can replace the same files as budhud, which may break parts of your HUD.')
+            Show-Problem "Something else in 'custom' could clash with budhud" $explain @(
                 'Close TF2.',
-                "Move those items OUT of the 'custom' folder (the Desktop is fine).",
+                "Move the items listed above OUT of 'custom' (the Desktop is fine).",
+                "Leave '$(Split-Path $Root -Leaf)' where it is: that is the HUD you are checking.",
                 'Start TF2 again.')
         }
         else { Ok 'No other HUDs in tf/custom' }
@@ -315,7 +375,9 @@ function Invoke-Check {
     else {
         Say "$($script:problems) problem(s) found. Fix them from the top down, then run this check again." Yellow
         Say "Need help? $Discord"
+        if ($others) { Move-ToDisabled $others }
         if ($OnWindows -and (Confirm-Action 'Open the folder that contains your HUD now?')) { Invoke-Item -LiteralPath $customDir }
+        if ($needsRepair -and $inPlace -and (Confirm-Action 'Run "Update or repair" now to restore the HUD files?')) { Invoke-Update }
     }
 }
 
@@ -726,7 +788,7 @@ function Show-Menu {
     $compiled = if (Test-Compiled) { 'yes' } else { 'no' }
     Say "Compiled: $compiled    Language: $(Get-Language)"
     Write-Host ''
-    Say '1  Check installation        (changes nothing)' White
+    Say '1  Check installation        (asks before fixing)' White
     Say '2  Update or repair budhud   (latest files from GitHub)' White
     Say '3  Refresh default HUD files (after a TF2 update)' White
     Say '4  Chat language' White

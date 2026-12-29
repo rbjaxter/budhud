@@ -8,10 +8,16 @@
 
 # These filetypes should always have CRLF line endings on checkout
 *.res eol=crlf
+*.bat eol=crlf
 
 # All text set to automatic end-of-line normalization
 * text=auto
 
+# TF2 needs UTF-16 LE; stored as UTF-8 so GitHub can show them
+chat_*.txt text working-tree-encoding=UTF-16LE-BOM eol=crlf
+
 # Do not export these files on download
 # Don't ignore dev folder, backups are created there thru PowerScript
-{.gitattributes,.gitignore,.github} export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+.github export-ignore
